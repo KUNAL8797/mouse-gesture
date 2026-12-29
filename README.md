@@ -98,13 +98,13 @@ macOS requires Accessibility access so `MouseGesture` can listen for mouse drags
 
 ## Customization
 
-`MouseGesture` includes a lightweight **menu bar icon** so you can customize everything without editing code:
+Click the **MouseGesture** icon in the macOS menu bar and choose **Settings…** (`⌘,`) to open the lightweight native settings window:
 
-- **Enable / Disable** gestures anytime
+- **Enable / Disable** gestures with a single toggle (plus a live Accessibility status indicator)
 - **Trigger Button**: Right & Middle Click, Right Click Only, or Middle Click Only
 - **Trigger Timing**: **Instant (Mid-Drag)** (zero release lag) or **On Release (Mouse Up)**
-- **Drag Distance**: Short (`30 px`), Normal (`45 px`), or Long (`70 px`)
-- **Custom Actions per Direction** (`Left`, `Right`, `Up`, `Down`):
+- **Drag Distance**: Slider from `25 px` to `90 px` (default `45 px`)
+- **Gesture Actions** for **Drag Left**, **Drag Right**, **Drag Up**, and **Drag Down**:
   - Previous Space (`⌃←`), Next Space (`⌃→`), Mission Control (`⌃↑`), App Exposé (`⌃↓`)
   - Browser Back (`⌘[`), Forward (`⌘]`), Minimize (`⌘M`), Close Tab (`⌘W`), or Disabled
 

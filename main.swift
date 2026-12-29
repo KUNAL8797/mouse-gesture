@@ -1,20 +1,23 @@
 import Cocoa
+import SwiftUI
 import ApplicationServices
 
 // MARK: - Lightweight Preferences
 
-enum TriggerButton: String, CaseIterable {
+enum TriggerButton: String, CaseIterable, Identifiable {
     case both = "Right & Middle Click"
     case right = "Right Click Only"
     case middle = "Middle Click Only"
+    var id: String { rawValue }
 }
 
-enum TriggerTiming: String, CaseIterable {
+enum TriggerTiming: String, CaseIterable, Identifiable {
     case instant = "Instant (Mid-Drag)"
     case onRelease = "On Release (Mouse Up)"
+    var id: String { rawValue }
 }
 
-enum GestureAction: String, CaseIterable {
+enum GestureAction: String, CaseIterable, Identifiable {
     case disabled = "Disabled"
     case prevSpace = "Previous Space (⌃←)"
     case nextSpace = "Next Space (⌃→)"
@@ -24,6 +27,7 @@ enum GestureAction: String, CaseIterable {
     case forward = "Forward (⌘])"
     case minimize = "Minimize Window (⌘M)"
     case closeTab = "Close Tab (⌘W)"
+    var id: String { rawValue }
 
     func perform() {
         switch self {
@@ -38,13 +42,13 @@ enum GestureAction: String, CaseIterable {
         case .appExpose:
             sendKey(125, flags: [.maskControl, .maskSecondaryFn])
         case .back:
-            sendKey(33, flags: .maskCommand) // '['
+            sendKey(33, flags: .maskCommand)
         case .forward:
-            sendKey(30, flags: .maskCommand) // ']'
+            sendKey(30, flags: .maskCommand)
         case .minimize:
-            sendKey(46, flags: .maskCommand) // 'm'
+            sendKey(46, flags: .maskCommand)
         case .closeTab:
-            sendKey(13, flags: .maskCommand) // 'w'
+            sendKey(13, flags: .maskCommand)
         }
     }
 
@@ -60,48 +64,66 @@ enum GestureAction: String, CaseIterable {
     }
 }
 
-final class GestureConfig {
+final class GestureConfig: ObservableObject {
     static let shared = GestureConfig()
     private let defaults = UserDefaults.standard
 
-    var isEnabled: Bool {
-        get { defaults.object(forKey: "enabled") as? Bool ?? true }
-        set { defaults.set(newValue, forKey: "enabled") }
+    @Published var isEnabled: Bool {
+        didSet { defaults.set(isEnabled, forKey: "enabled") }
+    }
+    @Published var triggerButton: TriggerButton {
+        didSet { defaults.set(triggerButton.rawValue, forKey: "triggerButton") }
+    }
+    @Published var triggerTiming: TriggerTiming {
+        didSet { defaults.set(triggerTiming.rawValue, forKey: "triggerTiming") }
+    }
+    @Published var minDistance: Double {
+        didSet { defaults.set(minDistance, forKey: "minDistance") }
+    }
+    @Published var leftAction: GestureAction {
+        didSet { defaults.set(leftAction.rawValue, forKey: "action_left") }
+    }
+    @Published var rightAction: GestureAction {
+        didSet { defaults.set(rightAction.rawValue, forKey: "action_right") }
+    }
+    @Published var upAction: GestureAction {
+        didSet { defaults.set(upAction.rawValue, forKey: "action_up") }
+    }
+    @Published var downAction: GestureAction {
+        didSet { defaults.set(downAction.rawValue, forKey: "action_down") }
     }
 
-    var triggerButton: TriggerButton {
-        get { TriggerButton(rawValue: defaults.string(forKey: "triggerButton") ?? "") ?? .both }
-        set { defaults.set(newValue.rawValue, forKey: "triggerButton") }
-    }
-
-    var triggerTiming: TriggerTiming {
-        get { TriggerTiming(rawValue: defaults.string(forKey: "triggerTiming") ?? "") ?? .instant }
-        set { defaults.set(newValue.rawValue, forKey: "triggerTiming") }
-    }
-
-    var minDistance: CGFloat {
-        get {
-            let v = defaults.double(forKey: "minDistance")
-            return v > 0 ? CGFloat(v) : 45.0
-        }
-        set { defaults.set(Double(newValue), forKey: "minDistance") }
+    private init() {
+        isEnabled = defaults.object(forKey: "enabled") as? Bool ?? true
+        triggerButton = TriggerButton(rawValue: defaults.string(forKey: "triggerButton") ?? "") ?? .both
+        triggerTiming = TriggerTiming(rawValue: defaults.string(forKey: "triggerTiming") ?? "") ?? .instant
+        let dist = defaults.double(forKey: "minDistance")
+        minDistance = dist > 0 ? dist : 45.0
+        leftAction = GestureAction(rawValue: defaults.string(forKey: "action_left") ?? "") ?? .prevSpace
+        rightAction = GestureAction(rawValue: defaults.string(forKey: "action_right") ?? "") ?? .nextSpace
+        upAction = GestureAction(rawValue: defaults.string(forKey: "action_up") ?? "") ?? .missionControl
+        downAction = GestureAction(rawValue: defaults.string(forKey: "action_down") ?? "") ?? .disabled
     }
 
     func action(for direction: String) -> GestureAction {
-        let key = "action_\(direction)"
-        if let raw = defaults.string(forKey: key), let act = GestureAction(rawValue: raw) {
-            return act
-        }
         switch direction {
-        case "left": return .prevSpace
-        case "right": return .nextSpace
-        case "up": return .missionControl
+        case "left": return leftAction
+        case "right": return rightAction
+        case "up": return upAction
+        case "down": return downAction
         default: return .disabled
         }
     }
 
-    func setAction(_ action: GestureAction, for direction: String) {
-        defaults.set(action.rawValue, forKey: "action_\(direction)")
+    func resetDefaults() {
+        isEnabled = true
+        triggerButton = .both
+        triggerTiming = .instant
+        minDistance = 45.0
+        leftAction = .prevSpace
+        rightAction = .nextSpace
+        upAction = .missionControl
+        downAction = .disabled
     }
 }
 
@@ -198,7 +220,7 @@ final class GestureDaemon {
             let dx = cur.x - start.x
             let dy = cur.y - start.y
             let cfg = GestureConfig.shared
-            if hypot(dx, dy) >= cfg.minDistance {
+            if hypot(dx, dy) >= CGFloat(cfg.minDistance) {
                 isDragging = true
                 if cfg.triggerTiming == .instant && !triggeredThisDrag {
                     triggeredThisDrag = true
@@ -223,12 +245,12 @@ final class GestureDaemon {
             triggeredThisDrag = false
 
             let cfg = GestureConfig.shared
-            if wasDragging && hypot(dx, dy) >= cfg.minDistance {
+            if wasDragging && hypot(dx, dy) >= CGFloat(cfg.minDistance) {
                 if !alreadyTriggered {
                     let dir = direction(dx: dx, dy: dy)
                     cfg.action(for: dir).perform()
                 }
-                return nil // Suppress context menu after gesture
+                return nil
             }
             return Unmanaged.passUnretained(event)
 
@@ -238,10 +260,112 @@ final class GestureDaemon {
     }
 }
 
-// MARK: - Lightweight Menu Bar UI
+// MARK: - Lightweight SwiftUI Frontend
+
+struct SettingsView: View {
+    @ObservedObject var config = GestureConfig.shared
+    @State private var isTrusted = AXIsProcessTrusted()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("MouseGesture")
+                        .font(.title2.bold())
+                    Text("Lightweight macOS space & window gestures")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Toggle("", isOn: $config.isEnabled)
+                    .toggleStyle(.switch)
+                    .labelsHidden()
+            }
+
+            if !isTrusted {
+                HStack {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                    Text("Accessibility permission required")
+                        .font(.subheadline)
+                    Spacer()
+                    Button("Open Settings") {
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                    .controlSize(.small)
+                }
+                .padding(10)
+                .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+            }
+
+            GroupBox("Input & Sensitivity") {
+                VStack(alignment: .leading, spacing: 10) {
+                    Picker("Trigger Button", selection: $config.triggerButton) {
+                        ForEach(TriggerButton.allCases) { btn in
+                            Text(btn.rawValue).tag(btn)
+                        }
+                    }
+                    Picker("Trigger Timing", selection: $config.triggerTiming) {
+                        ForEach(TriggerTiming.allCases) { t in
+                            Text(t.rawValue).tag(t)
+                        }
+                    }
+                    HStack {
+                        Text("Drag Distance")
+                        Spacer()
+                        Slider(value: $config.minDistance, in: 25...90, step: 5)
+                            .frame(width: 160)
+                        Text("\(Int(config.minDistance)) px")
+                            .monospacedDigit()
+                            .frame(width: 44, alignment: .trailing)
+                    }
+                }
+                .padding(6)
+            }
+
+            GroupBox("Gesture Actions") {
+                VStack(spacing: 10) {
+                    Picker("Drag Left", selection: $config.leftAction) {
+                        ForEach(GestureAction.allCases) { a in Text(a.rawValue).tag(a) }
+                    }
+                    Picker("Drag Right", selection: $config.rightAction) {
+                        ForEach(GestureAction.allCases) { a in Text(a.rawValue).tag(a) }
+                    }
+                    Picker("Drag Up", selection: $config.upAction) {
+                        ForEach(GestureAction.allCases) { a in Text(a.rawValue).tag(a) }
+                    }
+                    Picker("Drag Down", selection: $config.downAction) {
+                        ForEach(GestureAction.allCases) { a in Text(a.rawValue).tag(a) }
+                    }
+                }
+                .padding(6)
+            }
+
+            HStack {
+                Button("Reset Defaults") {
+                    config.resetDefaults()
+                }
+                Spacer()
+                Text(isTrusted ? "Accessibility: Active" : "Accessibility: Pending")
+                    .font(.caption)
+                    .foregroundStyle(isTrusted ? .green : .secondary)
+            }
+        }
+        .padding(18)
+        .frame(width: 420)
+        .onReceive(Timer.publish(every: 2.0, on: .main, in: .common).autoconnect()) { _ in
+            isTrusted = AXIsProcessTrusted()
+        }
+    }
+}
+
+// MARK: - App Delegate & Menu Bar
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
+    private var settingsWindow: NSWindow?
     private let daemon = GestureDaemon()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -270,61 +394,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let enabledItem = NSMenuItem(title: "Enable MouseGesture", action: #selector(toggleEnabled), keyEquivalent: "")
         enabledItem.state = cfg.isEnabled ? .on : .off
         menu.addItem(enabledItem)
-        menu.addItem(.separator())
 
-        // Trigger Button submenu
-        let btnMenu = NSMenu()
-        for btn in TriggerButton.allCases {
-            let item = NSMenuItem(title: btn.rawValue, action: #selector(selectButton(_:)), keyEquivalent: "")
-            item.representedObject = btn.rawValue
-            item.state = (cfg.triggerButton == btn) ? .on : .off
-            btnMenu.addItem(item)
-        }
-        let btnParent = NSMenuItem(title: "Trigger Button", action: nil, keyEquivalent: "")
-        btnParent.submenu = btnMenu
-        menu.addItem(btnParent)
-
-        // Trigger Timing submenu
-        let timingMenu = NSMenu()
-        for t in TriggerTiming.allCases {
-            let item = NSMenuItem(title: t.rawValue, action: #selector(selectTiming(_:)), keyEquivalent: "")
-            item.representedObject = t.rawValue
-            item.state = (cfg.triggerTiming == t) ? .on : .off
-            timingMenu.addItem(item)
-        }
-        let timingParent = NSMenuItem(title: "Trigger Timing", action: nil, keyEquivalent: "")
-        timingParent.submenu = timingMenu
-        menu.addItem(timingParent)
-
-        // Sensitivity submenu
-        let sensMenu = NSMenu()
-        for (label, val) in [("Short (30 px)", 30.0), ("Normal (45 px)", 45.0), ("Long (70 px)", 70.0)] {
-            let item = NSMenuItem(title: label, action: #selector(selectDistance(_:)), keyEquivalent: "")
-            item.representedObject = val
-            item.state = (abs(cfg.minDistance - val) < 1.0) ? .on : .off
-            sensMenu.addItem(item)
-        }
-        let sensParent = NSMenuItem(title: "Drag Distance", action: nil, keyEquivalent: "")
-        sensParent.submenu = sensMenu
-        menu.addItem(sensParent)
-
-        menu.addItem(.separator())
-
-        // Per-direction action submenus
-        for (dir, label) in [("left", "Drag Left"), ("right", "Drag Right"), ("up", "Drag Up"), ("down", "Drag Down")] {
-            let sub = NSMenu()
-            let current = cfg.action(for: dir)
-            for act in GestureAction.allCases {
-                let item = NSMenuItem(title: act.rawValue, action: #selector(selectAction(_:)), keyEquivalent: "")
-                item.representedObject = [dir, act.rawValue]
-                item.state = (current == act) ? .on : .off
-                sub.addItem(item)
-            }
-            let parent = NSMenuItem(title: "\(label): \(current.rawValue)", action: nil, keyEquivalent: "")
-            parent.submenu = sub
-            menu.addItem(parent)
-        }
-
+        menu.addItem(NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ","))
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit MouseGesture", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
@@ -334,29 +405,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateIcon()
     }
 
-    @objc private func selectButton(_ sender: NSMenuItem) {
-        if let raw = sender.representedObject as? String, let btn = TriggerButton(rawValue: raw) {
-            GestureConfig.shared.triggerButton = btn
+    @objc private func openSettings() {
+        if let win = settingsWindow {
+            win.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
         }
-    }
-
-    @objc private func selectTiming(_ sender: NSMenuItem) {
-        if let raw = sender.representedObject as? String, let t = TriggerTiming(rawValue: raw) {
-            GestureConfig.shared.triggerTiming = t
-        }
-    }
-
-    @objc private func selectDistance(_ sender: NSMenuItem) {
-        if let val = sender.representedObject as? Double {
-            GestureConfig.shared.minDistance = CGFloat(val)
-        }
-    }
-
-    @objc private func selectAction(_ sender: NSMenuItem) {
-        if let pair = sender.representedObject as? [String], pair.count == 2,
-           let act = GestureAction(rawValue: pair[1]) {
-            GestureConfig.shared.setAction(act, for: pair[0])
-        }
+        let hosting = NSHostingController(rootView: SettingsView())
+        let win = NSWindow(contentViewController: hosting)
+        win.title = "MouseGesture Settings"
+        win.styleMask = [.titled, .closable]
+        win.isReleasedWhenClosed = false
+        win.center()
+        win.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindow = win
     }
 }
 
