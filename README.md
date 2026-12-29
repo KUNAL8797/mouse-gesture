@@ -62,7 +62,8 @@ cd mouse-gesture
 `install.sh` automatically:
 1. Detects your Mac's architecture (`arm64` Apple Silicon or `x86_64` Intel)
 2. Compiles `main.swift` into `/Applications/MouseGesture.app`
-3. Ad-hoc signs the app bundle and launches it in the background (`LSUIElement`)
+3. Ad-hoc signs the app bundle
+4. Installs a `LaunchAgent` (`~/Library/LaunchAgents/com.local.mousegesture.plist`) so it starts automatically after logout or reboot and stays running (`KeepAlive`)
 
 ### 2. Grant Accessibility Permission (One-Time)
 macOS requires Accessibility access so `MouseGesture` can listen for mouse drags and post Space-switching shortcuts:
@@ -87,10 +88,9 @@ macOS requires Accessibility access so `MouseGesture` can listen for mouse drags
 
 ---
 
-## Optional: Launch Automatically at Login
+## Auto-Start on Login / Reboot
 
-1. Open **System Settings → General → Login Items & Extensions**.
-2. Under **Open at Login**, click **`+`** and choose **`/Applications/MouseGesture.app`**.
+`./install.sh` sets this up automatically via `~/Library/LaunchAgents/com.local.mousegesture.plist` (`RunAtLoad` + `KeepAlive`), so `MouseGesture` keeps working after logging out or restarting your Mac.
 
 ---
 
@@ -134,6 +134,8 @@ Then rebuild and reinstall:
 <summary><strong>Uninstall</strong></summary>
 
 ```bash
+launchctl unload ~/Library/LaunchAgents/com.local.mousegesture.plist 2>/dev/null || true
+rm -f ~/Library/LaunchAgents/com.local.mousegesture.plist
 pkill -x MouseGesture || true
 rm -rf /Applications/MouseGesture.app
 ```

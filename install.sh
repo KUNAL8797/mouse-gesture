@@ -39,8 +39,31 @@ pkill -x MouseGesture 2>/dev/null || true
 rm -rf "$INSTALL_PATH"
 cp -R "$BUILD_APP" "$INSTALL_PATH"
 
-echo "Launching $APP_NAME..."
-open "$INSTALL_PATH"
+LAUNCH_AGENT_DIR="$HOME/Library/LaunchAgents"
+LAUNCH_AGENT_PLIST="$LAUNCH_AGENT_DIR/com.local.mousegesture.plist"
+mkdir -p "$LAUNCH_AGENT_DIR"
+cat > "$LAUNCH_AGENT_PLIST" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.local.mousegesture</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/Applications/MouseGesture.app/Contents/MacOS/MouseGesture</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+</dict>
+</plist>
+PLIST
+
+echo "Enabling auto-start at login via LaunchAgent..."
+launchctl unload "$LAUNCH_AGENT_PLIST" 2>/dev/null || true
+launchctl load -w "$LAUNCH_AGENT_PLIST"
 
 echo ""
 echo "Done! Grant Accessibility permission to /Applications/MouseGesture.app:"
