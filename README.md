@@ -96,18 +96,20 @@ macOS requires Accessibility access so `MouseGesture` can listen for mouse drags
 
 ## Customization
 
+`MouseGesture` includes a lightweight **menu bar icon** so you can customize everything without editing code:
+
+- **Enable / Disable** gestures anytime
+- **Trigger Button**: Right & Middle Click, Right Click Only, or Middle Click Only
+- **Trigger Timing**: **Instant (Mid-Drag)** (zero release lag) or **On Release (Mouse Up)**
+- **Drag Distance**: Short (`30 px`), Normal (`45 px`), or Long (`70 px`)
+- **Custom Actions per Direction** (`Left`, `Right`, `Up`, `Down`):
+  - Previous Space (`⌃←`), Next Space (`⌃→`), Mission Control (`⌃↑`), App Exposé (`⌃↓`)
+  - Browser Back (`⌘[`), Forward (`⌘]`), Minimize (`⌘M`), Close Tab (`⌘W`), or Disabled
+
 <details>
-<summary><strong>Adjust drag sensitivity or gesture actions</strong></summary>
+<summary><strong>Advanced: Customize in Swift</strong></summary>
 
-Edit `main.swift`:
-- **Drag distance**: Change `private let minDistance: CGFloat = 45.0` (smaller = more sensitive, larger = fewer accidental triggers).
-- **Add Drag Down**: Add an `else if dy > 0` branch inside `rightMouseUp / otherMouseUp` in `main.swift`.
-
-Then rebuild and reinstall:
-```bash
-./install.sh
-```
-*(After rebuilding an ad-hoc signed app, remove the old entry with `-` and re-add `/Applications/MouseGesture.app` in Accessibility.)*
+You can also add custom actions in `GestureAction` inside `main.swift` and rebuild with `./install.sh`.
 
 </details>
 
