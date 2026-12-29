@@ -1,76 +1,141 @@
-# MouseGesture for macOS
+<div align="center">
 
-A lightweight, zero-dependency native macOS utility that lets you **switch Spaces (Desktops) and open Mission Control** by holding **Right-click** (or **Middle-click**) and dragging.
+# MouseGesture
 
-Built as a modern Swift replacement for older preference-pane gesture tools that stop working on newer macOS versions (works on macOS 13 through macOS 27+, Apple Silicon & Intel).
+**Switch macOS Spaces and open Mission Control with a quick Right-Click or Middle-Click drag.**
+
+[![macOS](https://img.shields.io/badge/macOS-13%2B%20(Sonoma%20%E2%86%92%20Tahoe)-000000?style=for-the-badge&logo=apple&logoColor=white)](#quick-install)
+[![Architecture](https://img.shields.io/badge/Apple%20Silicon%20%26%20Intel-universal-f5a542?style=for-the-badge)](#quick-install)
+[![Swift](https://img.shields.io/badge/Swift-Zero%20Dependencies-F05138?style=for-the-badge&logo=swift&logoColor=white)](#how-it-works)
+
+[Demo](#demo) &bull;
+[Gestures](#gestures) &bull;
+[Quick Install](#quick-install) &bull;
+[Permissions](#2-grant-accessibility-permission-one-time) &bull;
+[Customize](#customization) &bull;
+[Troubleshooting](#troubleshooting)
+
+</div>
+
+---
+
+## Demo
+
+<p align="center">
+  <img src="assets/demo.gif" width="760" alt="MouseGesture demo showing Right-Click drag Left, Right, and Up to switch macOS Spaces and open Mission Control">
+</p>
+
+> [!TIP]
+> **Why MouseGesture?** Older preference-pane gesture tools (like `xGestures` built in 2023) often stop capturing mouse drags on newer macOS releases. `MouseGesture` is a single native Swift binary using `CGEventTap` directly — no Xcode project, no third-party dependencies, and ~1 MB total footprint.
+
+---
 
 ## Gestures
 
-Hold **Right-click** (or **Middle-click**) and drag at least `45 px`:
+Hold **Right-Click** (or **Middle-Click**) and drag at least `45 px`:
 
 | Gesture | Action | macOS Shortcut |
-| --- | --- | --- |
-| Drag **Left** | Switch to previous Space / Desktop | `Control + Left Arrow` |
-| Drag **Right** | Switch to next Space / Desktop | `Control + Right Arrow` |
-| Drag **Up** | Open Mission Control | `Control + Up Arrow` |
+| :--- | :--- | :--- |
+| ⬅️ **Drag Left** | Switch to **Previous Space / Desktop** | `Control + Left Arrow` |
+| ➡️ **Drag Right** | Switch to **Next Space / Desktop** | `Control + Right Arrow` |
+| ⬆️ **Drag Up** | Open **Mission Control** | `Control + Up Arrow` |
 
 Normal right-clicks and middle-clicks pass through untouched.
 
 ---
 
-## Quick Install (1 Minute)
+## Quick Install
 
-### 1. Prerequisites
-Make sure Apple's Command Line Tools are installed (skip if you already have Xcode or `swiftc`):
+### Prerequisites
+Apple's Command Line Tools (`swiftc`). If you don't have them yet:
 ```bash
 xcode-select --install
 ```
 
-### 2. Clone and Install
+### 1. Clone & Build in One Command
 ```bash
 git clone https://github.com/KUNAL8797/mouse-gesture.git
 cd mouse-gesture
-chmod +x install.sh
 ./install.sh
 ```
 
-This compiles `MouseGesture.app`, signs it locally, installs it to `/Applications/MouseGesture.app`, and launches it.
+`install.sh` automatically:
+1. Detects your Mac's architecture (`arm64` Apple Silicon or `x86_64` Intel)
+2. Compiles `main.swift` into `/Applications/MouseGesture.app`
+3. Ad-hoc signs the app bundle and launches it in the background (`LSUIElement`)
 
-### 3. Grant Accessibility Permission (One-Time)
-macOS requires Accessibility access so `MouseGesture` can listen for drags and send Space-switching shortcuts:
+### 2. Grant Accessibility Permission (One-Time)
+macOS requires Accessibility access so `MouseGesture` can listen for mouse drags and post Space-switching shortcuts:
 
 1. Open **System Settings → Privacy & Security → Accessibility**  
-   *(On macOS 27+, this appears under **Privacy & Security → System & App Protection Override**.)*
+   *(On macOS 27+, this is under **Privacy & Security → System & App Protection Override**.)*
 2. Click **`+`** and select **`/Applications/MouseGesture.app`**.
 3. Make sure **MouseGesture** is toggled **ON**.
 
-It retries automatically every 2 seconds, so gestures start working immediately once enabled.
+> [!NOTE]
+> `MouseGesture` checks `AXIsProcessTrusted()` every 2 seconds — as soon as you toggle it on, gestures start working immediately without needing a restart.
 
 ---
 
-## Requirements in macOS Settings
-- You must have **at least 2 Desktops/Spaces** (or a fullscreen app) to switch left/right.
-- Ensure **System Settings → Keyboard → Keyboard Shortcuts → Mission Control** has **Move left a space**, **Move right a space**, and **Mission Control** enabled.
+## macOS Requirements
+
+- Have **at least 2 Spaces / Desktops** (or a fullscreen window) open to switch left and right.
+- In **System Settings → Keyboard → Keyboard Shortcuts → Mission Control**, verify these are enabled:
+  - **Mission Control** (`Control + ↑`)
+  - **Move left a space** (`Control + ←`)
+  - **Move right a space** (`Control + →`)
 
 ---
 
-## Optional: Run at Login
-To start `MouseGesture` automatically when you log in:
+## Optional: Launch Automatically at Login
+
 1. Open **System Settings → General → Login Items & Extensions**.
-2. Under **Open at Login**, click **`+`** and add **`/Applications/MouseGesture.app`**.
+2. Under **Open at Login**, click **`+`** and choose **`/Applications/MouseGesture.app`**.
+
+---
+
+## Customization
+
+<details>
+<summary><strong>Adjust drag sensitivity or gesture actions</strong></summary>
+
+Edit `main.swift`:
+- **Drag distance**: Change `private let minDistance: CGFloat = 45.0` (smaller = more sensitive, larger = fewer accidental triggers).
+- **Add Drag Down**: Add an `else if dy > 0` branch inside `rightMouseUp / otherMouseUp` in `main.swift`.
+
+Then rebuild and reinstall:
+```bash
+./install.sh
+```
+*(After rebuilding an ad-hoc signed app, remove the old entry with `-` and re-add `/Applications/MouseGesture.app` in Accessibility.)*
+
+</details>
 
 ---
 
 ## Troubleshooting
-- **Nothing happens when dragging?**  
-  Check `/tmp/mousegesture.log` — if you see `AXIsProcessTrusted=false`, remove `MouseGesture` from Accessibility (`-`) and re-add `/Applications/MouseGesture.app` (`+`).
-- **Context menu pops up after dragging?**  
-  Make sure you drag at least `45 px` before releasing. You can adjust `minDistance` in `main.swift` and re-run `./install.sh`.
 
----
+<details>
+<summary><strong>Gestures aren't triggering</strong></summary>
 
-## Uninstall
+1. Check `/tmp/mousegesture.log`:
+   ```bash
+   cat /tmp/mousegesture.log
+   ```
+2. If you see `AXIsProcessTrusted=false`, remove `MouseGesture` from **Accessibility / System & App Protection Override** (`-`) and re-add `/Applications/MouseGesture.app` (`+`).
+3. Verify `MouseGesture` is running:
+   ```bash
+   pgrep -lf MouseGesture
+   ```
+
+</details>
+
+<details>
+<summary><strong>Uninstall</strong></summary>
+
 ```bash
 pkill -x MouseGesture || true
 rm -rf /Applications/MouseGesture.app
 ```
+
+</details>
