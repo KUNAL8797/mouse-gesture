@@ -23,13 +23,14 @@ SDK_PATH="$(xcrun --show-sdk-path --sdk macosx)"
 
 echo "Building $APP_NAME for $TARGET..."
 rm -rf "$BUILD_APP"
-mkdir -p "$BUILD_APP/Contents/MacOS"
+mkdir -p "$BUILD_APP/Contents/MacOS" "$BUILD_APP/Contents/Resources"
 
 swiftc -O -target "$TARGET" -sdk "$SDK_PATH" \
   "$SCRIPT_DIR/main.swift" \
   -o "$BUILD_APP/Contents/MacOS/MouseGesture"
 
 cp "$SCRIPT_DIR/Info.plist" "$BUILD_APP/Contents/Info.plist"
+cp "$SCRIPT_DIR/assets/AppIcon.icns" "$BUILD_APP/Contents/Resources/AppIcon.icns"
 printf 'APPL????' > "$BUILD_APP/Contents/PkgInfo"
 
 codesign --force --sign - --identifier com.local.mousegesture "$BUILD_APP"

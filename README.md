@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/logo.png" width="96" height="96" alt="MouseGesture Logo">
+
 # MouseGesture
 
 **Switch macOS Spaces and open Mission Control with a quick Right-Click or Middle-Click drag.**
